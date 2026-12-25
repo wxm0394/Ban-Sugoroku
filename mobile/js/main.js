@@ -6,7 +6,27 @@ import { getEraCardRect } from './ui_screens.js';
 import { render } from './board_renderer.js';
 import { spawnShockwave } from './state.js';
 
+// Track delayed turn/AI timers so resetting or switching era never leaks stale callbacks
+const pendingTimers = new Set();
+
+function scheduleTimer(fn, delayMs) {
+  const id = setTimeout(() => {
+    pendingTimers.delete(id);
+    fn();
+  }, delayMs);
+  pendingTimers.add(id);
+  return id;
+}
+
+function clearPendingTimers() {
+  for (const id of pendingTimers) {
+    clearTimeout(id);
+  }
+  pendingTimers.clear();
+}
+
 function startMatch() {
+    clearPendingTimers();
     const mode = currentEra();
     const b = mode.geom;
     G.pts.fill(0);
@@ -38,7 +58,7 @@ function startMatch() {
     } else {
       G.phase = 'AI_WAIT';
       G.statusText = `黒の番 ── 相手が筒を振っている…`;
-      setTimeout(() => startAiTubeShake(), 650);
+      scheduleTimer(() => startAiTubeShake(), 650);
     }
   }
 
@@ -133,7 +153,7 @@ function startMatch() {
       G.statusText = `出目 ${deme.call} ── 手詰まりにつき進路なし`;
       showStamp('手詰まり', '一荷に阻まれし');
       G.rem = [];
-      setTimeout(() => endTurn(), 1150);
+      scheduleTimer(() => endTurn(), 1150);
       return;
     }
 
@@ -146,7 +166,7 @@ function startMatch() {
       G.phase = 'AI_WAIT';
       G.statusText = `${G.turn === 0 ? '黒' : '白'}の番 ── 出目 ${deme.call} ── 相手が思案中…`;
       const seq = SugorokuCore.findBestAiTurn(G.pts, G.bar, G.off, G.turn, G.rem, mode, G.rolledPair);
-      setTimeout(() => runAiSequence(seq), 520);
+      scheduleTimer(() => runAiSequence(seq), 520);
     }
   }
 
@@ -159,7 +179,7 @@ function startMatch() {
     animateAndCommitStep(player, step, () => {
       if (G.phase === 'SETTLEMENT' || G.screen !== 'PLAYING') return;
       if (stepsQueue.length > 0) {
-        setTimeout(() => executeTargetSteps(player, stepsQueue, onAllComplete), 90);
+        scheduleTimer(() => executeTargetSteps(player, stepsQueue, onAllComplete), 90);
       } else {
         onAllComplete();
       }
@@ -246,6 +266,7 @@ function startMatch() {
           spawnShockwave(bc.x + bc.w / 2, bc.y + bc.h / 2, 8);
           if (w === G.humanSide) playVictoryFanfare();
           else playDefeatBell();
+          clearPendingTimers();
           G.phase = 'SETTLEMENT';
           return;
         }
@@ -266,7 +287,7 @@ function startMatch() {
     if (nextLegal.length === 0) {
       showStamp('手詰まり', 'これ以上進めず');
       G.rem = [];
-      setTimeout(() => endTurn(), 900);
+      scheduleTimer(() => endTurn(), 900);
       return;
     }
     G.phase = 'PLAYER_MOVE';
@@ -287,10 +308,10 @@ function startMatch() {
     const nextStep = seq.shift();
     animateAndCommitStep(aiSide, nextStep, () => {
       if (seq.length > 0 && G.phase !== 'SETTLEMENT') {
-        setTimeout(() => runAiSequence(seq), 280);
+        scheduleTimer(() => runAiSequence(seq), 280);
       } else {
         G.rem = [];
-        setTimeout(() => endTurn(), 380);
+        scheduleTimer(() => endTurn(), 380);
       }
     });
   }
@@ -306,7 +327,7 @@ function startMatch() {
     if (G.turn !== G.humanSide) {
       G.phase = 'AI_WAIT';
       G.statusText = `${G.turn === 0 ? '黒' : '白'}の番 ── 相手が筒を振る…`;
-      setTimeout(() => startAiTubeShake(), 480);
+      scheduleTimer(() => startAiTubeShake(), 480);
     } else {
       G.phase = 'WAIT_ROLL';
       G.statusText = `${G.humanSide === 0 ? '黒' : '白'}の番 ── 中央の筒を押さえて振り、離して投擲せよ`;
@@ -532,6 +553,8 @@ function isInsideTubeHitbox(bx, by) {
     const priorityHit = hitTestScene(p.x, p.y);
     if (priorityHit && (priorityHit.type === 'reset' || priorityHit.type === 'change_era')) {
       playStoneLift();
+      clearPendingTimers();
+      G.flyingStone = null;
       if (priorityHit.type === 'reset') {
         G.screen = 'SELECT_COLOR';
       } else {
@@ -584,6 +607,7 @@ function isInsideTubeHitbox(bx, by) {
         return;
       }
       if (isInsideRect(p.x, p.y, { x: px + 348, y: py + 334, w: 216, h: 52 })) {
+        clearPendingTimers();
         playStoneLift();
         G.screen = 'SELECT_ERA';
         return;
