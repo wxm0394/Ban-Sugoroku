@@ -152,7 +152,7 @@ export const ERA_MODES = [
     freeBarEntry: false,
     isOimawashi: false,
     geom: { x: 205, y: 132, w: 716, h: 432, midH: 48, wallH: 26, sideW: 20, sideDY: 14, hasTray: true, trayX: 962, trayW: 120, style: 'oriha' },
-    sfx: { rattleFreq: 1320, woodRes: 245, cupType: 'tea_bamboo' },
+    sfx: { rattleFreq: 1320, woodRes: 245, cupType: 'teacup' },
     theme: {
       roomGlow: ['rgba(38, 58, 42, 0.45)', 'rgba(5, 8, 6, 0.96)'],
       feltColor: '#1b3326',

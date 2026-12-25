@@ -1,6 +1,6 @@
 import { ERA_MODES, KANJI, DEME_NAMES } from './eras.js';
-import { canvas, W, H, NEW_GAME_BTN, CHANGE_ERA_BTN, G, currentEra, B, getLaneGeom, getStoneSlotXY, getTargetSealXY, showStamp, toBoardXY, isInsideRect } from './state.js';
-import { playSingleRattleGrain, playDiceBounce, playStoneLift, playStoneImpact, playOteClimaxSound, playVictoryFanfare, playDefeatBell } from './audio.js';
+import { canvas, W, H, MUTE_BTN, NEW_GAME_BTN, CHANGE_ERA_BTN, G, currentEra, B, getLaneGeom, getStoneSlotXY, getTargetSealXY, showStamp, toBoardXY, isInsideRect, recordMatchOutcome } from './state.js';
+import { toggleMute, playSingleRattleGrain, playDiceBounce, playStoneLift, playStoneImpact, playOteClimaxSound, playVictoryFanfare, playDefeatBell } from './audio.js';
 import { SugorokuCore } from './core.js';
 import { getEraCardRect } from './ui_screens.js';
 import { render } from './board_renderer.js';
@@ -264,7 +264,9 @@ function startMatch() {
           G.boardShake = 8;
           const bc = B();
           spawnShockwave(bc.x + bc.w / 2, bc.y + bc.h / 2, 8);
-          if (w === G.humanSide) playVictoryFanfare();
+          const didWin = (w === G.humanSide);
+          recordMatchOutcome(mode.id, didWin);
+          if (didWin) playVictoryFanfare();
           else playDefeatBell();
           clearPendingTimers();
           G.phase = 'SETTLEMENT';
@@ -446,6 +448,7 @@ function isInsideTubeHitbox(bx, by) {
 
   function hitTestScene(bx, by) {
     const b = B();
+    if (isInsideRect(bx, by, MUTE_BTN)) return { type: 'mute' };
     if (G.screen !== 'SELECT_ERA') {
       if (isInsideRect(bx, by, NEW_GAME_BTN)) return { type: 'reset' };
       if (isInsideRect(bx, by, CHANGE_ERA_BTN)) return { type: 'change_era' };
@@ -473,6 +476,11 @@ function isInsideTubeHitbox(bx, by) {
     const p = toBoardXY(e.clientX, e.clientY);
     G.pointerX = p.x;
     G.pointerY = p.y;
+    G.hoverMuteBtn = isInsideRect(p.x, p.y, MUTE_BTN);
+    if (G.hoverMuteBtn) {
+      canvas.style.cursor = 'pointer';
+      return;
+    }
 
     if (G.screen === 'SELECT_ERA') {
       let hov = -1;
@@ -556,6 +564,11 @@ function isInsideTubeHitbox(bx, by) {
     // Bottom-right 新局 / 時代替 are top-priority on screens where they are rendered
     // (SELECT_COLOR / PLAYING / SETTLEMENT); ignored on SELECT_ERA where they are hidden.
     const priorityHit = hitTestScene(p.x, p.y);
+    if (priorityHit && priorityHit.type === 'mute') {
+      const nowMuted = toggleMute();
+      if (!nowMuted) playStoneLift();
+      return;
+    }
     if (priorityHit && (priorityHit.type === 'reset' || priorityHit.type === 'change_era')) {
       playStoneLift();
       clearPendingTimers();
