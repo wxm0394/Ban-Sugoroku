@@ -3,7 +3,7 @@ import { canvas, ctx, W, H, scale, offsetX, offsetY, FONT_BRUSH, FONT_MINCHO, NE
 import { SugorokuCore } from './core.js';
 import { renderEraSelectScreen, renderSideSelectOverlay, renderSettlementOverlay } from './ui_screens.js';
 
-export function render() {
+export function render(dt = 1 / 60) {
     ctx.save();
     ctx.fillStyle = '#090503';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -15,7 +15,7 @@ export function render() {
     if (G.screen === 'SELECT_ERA') {
       renderEraSelectScreen();
       ctx.restore();
-      renderShockwaves();
+      renderShockwaves(dt);
       return;
     }
 
@@ -162,7 +162,7 @@ export function render() {
       renderSettlementOverlay();
     }
 
-    renderShockwaves();
+    renderShockwaves(dt);
     ctx.restore();
   }
 
@@ -1011,12 +1011,13 @@ export function drawDimpledStone(x, y, r, player, canMove, isSelected) {
       ctx.strokeRect(x, y, w, h);
     }
 
+    const plaqueDarkInk = (b.style === 'chonin');
     drawDimpledStone(x + w / 2, y + 26, 12, player, false, false);
-    drawMakiEText(roleTag, x + w / 2, y + 54, 13.5, 'center', false, 0.88);
-    drawMakiEText(title, x + w / 2, y + 84, 15.5, 'center', true);
-    drawMakiEText(countStr, x + w / 2, y + 118, 17, 'center', false);
+    drawMakiEText(roleTag, x + w / 2, y + 54, 13.5, 'center', false, 0.88, plaqueDarkInk);
+    drawMakiEText(title, x + w / 2, y + 84, 15.5, 'center', true, 1.0, plaqueDarkInk);
+    drawMakiEText(countStr, x + w / 2, y + 118, 17, 'center', false, 1.0, plaqueDarkInk);
     if (isOte) {
-      drawMakiEText('◆ 王手 ◆', x + w / 2, y + 148, 14, 'center', true);
+      drawMakiEText('◆ 王手 ◆', x + w / 2, y + 148, 14, 'center', true, 1.0, plaqueDarkInk);
     }
     ctx.restore();
   }
@@ -1053,7 +1054,7 @@ export function drawDimpledStone(x, y, r, player, canMove, isSelected) {
   // ==================== 振動桶子·家紋·落子撃粉 ====================
   const SHOCK_RINGS = 3;
 
-  function renderShockwaves() {
+  function renderShockwaves(dt = 1 / 60) {
     if (G.shockwaves.length === 0 && G.dust.length === 0) return;
     ctx.save();
     // shockwaves + dust live in device (canvas) space, not board space.
@@ -1063,9 +1064,11 @@ export function drawDimpledStone(x, y, r, player, canMove, isSelected) {
     const oy = (typeof offsetY === 'number') ? offsetY : 0;
     const toDev = (bx, by) => ({ x: ox + bx * sx, y: oy + by * sx });
 
+    const stepDt = Math.min(0.1, Math.max(0, dt));
+    const frameScale = stepDt * 60;
     const keptSw = [];
     G.shockwaves.forEach(sw => {
-      sw.t += 0.016;
+      sw.t += stepDt;
       const life = sw.t / sw.life;
       if (life >= 1) return;
       const dev = toDev(sw.x, sw.y);
@@ -1097,12 +1100,13 @@ export function drawDimpledStone(x, y, r, player, canMove, isSelected) {
     // 放射状刀锉/火花 + 墨色木屑粒子（带重力与阻尼）
     const keptDust = [];
     G.dust.forEach(d => {
-      d.t += 0.016;
+      d.t += stepDt;
       const life = d.t / d.life;
       if (life >= 1) return;
-      d.vy += d.gravity;
-      d.vx *= 0.97;
-      d.x += d.vx; d.y += d.vy;
+      d.vy += d.gravity * frameScale;
+      const damp = Math.pow(0.97, frameScale);
+      d.vx *= damp;
+      d.x += d.vx * frameScale; d.y += d.vy * frameScale;
       const dev = toDev(d.x, d.y);
       const col = d.kind === 0 ? '#f5c442' : (d.kind === 1 ? '#c93722' : '#2b1406');
       ctx.fillStyle = col;

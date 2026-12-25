@@ -337,7 +337,27 @@ export const SugorokuCore = {
           }
           return;
         }
-        const candidates = legal.slice(0, 12);
+        // Prioritize high-value moves (capture, bear-off, home entry, walling) before pruning
+        const ranked = legal.slice().sort((a, b) => {
+          const scoreStep = (st) => {
+            let s = 0;
+            if (st.to === 'off') s += 1000;
+            if (typeof st.to === 'number') {
+              const target = curPts[st.to];
+              const isEnemy = (aiPlayer === 0 && target < 0) || (aiPlayer === 1 && target > 0);
+              const isOwn = (aiPlayer === 0 && target > 0) || (aiPlayer === 1 && target < 0);
+              if (isEnemy) s += 400;
+              if (isOwn && Math.abs(target) === 1) s += 160;
+              const inHome = aiPlayer === 0 ? (st.to >= 0 && st.to <= 5) : (st.to >= 18 && st.to <= 23);
+              if (inHome) s += 120;
+            }
+            if (st.from === 'bar') s += 200;
+            if (st.isLeap) s += 90;
+            return s;
+          };
+          return scoreStep(b) - scoreStep(a);
+        });
+        const candidates = ranked.slice(0, 12);
         for (const st of candidates) {
           const next = self.cloneApplyStep(curPts, curBar, curOff, aiPlayer, st, mode);
           const nextDice = diceLeft.slice();

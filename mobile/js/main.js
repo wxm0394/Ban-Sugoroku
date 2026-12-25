@@ -6,7 +6,27 @@ import { getEraCardRect } from './ui_screens.js';
 import { render } from './board_renderer.js';
 import { spawnShockwave } from './state.js';
 
+// Track delayed turn/AI timers so resetting or switching era never leaks stale callbacks
+const pendingTimers = new Set();
+
+function scheduleTimer(fn, delayMs) {
+  const id = setTimeout(() => {
+    pendingTimers.delete(id);
+    fn();
+  }, delayMs);
+  pendingTimers.add(id);
+  return id;
+}
+
+function clearPendingTimers() {
+  for (const id of pendingTimers) {
+    clearTimeout(id);
+  }
+  pendingTimers.clear();
+}
+
 function startMatch() {
+    clearPendingTimers();
     const mode = currentEra();
     const b = mode.geom;
     G.pts.fill(0);
@@ -38,7 +58,7 @@ function startMatch() {
     } else {
       G.phase = 'AI_WAIT';
       G.statusText = `黒の番 ── 相手が筒を振っている…`;
-      setTimeout(() => startAiTubeShake(), 650);
+      scheduleTimer(() => startAiTubeShake(), 650);
     }
   }
 
@@ -133,7 +153,7 @@ function startMatch() {
       G.statusText = `出目 ${deme.call} ── 手詰まりにつき進路なし`;
       showStamp('手詰まり', '一荷に阻まれし');
       G.rem = [];
-      setTimeout(() => endTurn(), 1150);
+      scheduleTimer(() => endTurn(), 1150);
       return;
     }
 
@@ -146,7 +166,7 @@ function startMatch() {
       G.phase = 'AI_WAIT';
       G.statusText = `${G.turn === 0 ? '黒' : '白'}の番 ── 出目 ${deme.call} ── 相手が思案中…`;
       const seq = SugorokuCore.findBestAiTurn(G.pts, G.bar, G.off, G.turn, G.rem, mode, G.rolledPair);
-      setTimeout(() => runAiSequence(seq), 520);
+      scheduleTimer(() => runAiSequence(seq), 520);
     }
   }
 
@@ -159,7 +179,7 @@ function startMatch() {
     animateAndCommitStep(player, step, () => {
       if (G.phase === 'SETTLEMENT' || G.screen !== 'PLAYING') return;
       if (stepsQueue.length > 0) {
-        setTimeout(() => executeTargetSteps(player, stepsQueue, onAllComplete), 90);
+        scheduleTimer(() => executeTargetSteps(player, stepsQueue, onAllComplete), 90);
       } else {
         onAllComplete();
       }
@@ -246,6 +266,7 @@ function startMatch() {
           spawnShockwave(bc.x + bc.w / 2, bc.y + bc.h / 2, 8);
           if (w === G.humanSide) playVictoryFanfare();
           else playDefeatBell();
+          clearPendingTimers();
           G.phase = 'SETTLEMENT';
           return;
         }
@@ -266,7 +287,7 @@ function startMatch() {
     if (nextLegal.length === 0) {
       showStamp('手詰まり', 'これ以上進めず');
       G.rem = [];
-      setTimeout(() => endTurn(), 900);
+      scheduleTimer(() => endTurn(), 900);
       return;
     }
     G.phase = 'PLAYER_MOVE';
@@ -287,10 +308,10 @@ function startMatch() {
     const nextStep = seq.shift();
     animateAndCommitStep(aiSide, nextStep, () => {
       if (seq.length > 0 && G.phase !== 'SETTLEMENT') {
-        setTimeout(() => runAiSequence(seq), 280);
+        scheduleTimer(() => runAiSequence(seq), 280);
       } else {
         G.rem = [];
-        setTimeout(() => endTurn(), 380);
+        scheduleTimer(() => endTurn(), 380);
       }
     });
   }
@@ -306,22 +327,23 @@ function startMatch() {
     if (G.turn !== G.humanSide) {
       G.phase = 'AI_WAIT';
       G.statusText = `${G.turn === 0 ? '黒' : '白'}の番 ── 相手が筒を振る…`;
-      setTimeout(() => startAiTubeShake(), 480);
+      scheduleTimer(() => startAiTubeShake(), 480);
     } else {
       G.phase = 'WAIT_ROLL';
       G.statusText = `${G.humanSide === 0 ? '黒' : '白'}の番 ── 中央の筒を押さえて振り、離して投擲せよ`;
     }
   }
 
-  function updatePhysics() {
-    G.pulseTick += 0.08;
-    if (G.boardShake > 0) G.boardShake = Math.max(0, G.boardShake * 0.92 - 0.4);
-    if (G.tubeHintFlash > 0) G.tubeHintFlash -= 0.05;
+  function updatePhysics(dt = 1 / 60) {
+    const f = Math.min(0.1, Math.max(0, dt)) * 60;
+    G.pulseTick += 0.08 * f;
+    if (G.boardShake > 0) G.boardShake = Math.max(0, G.boardShake * Math.pow(0.92, f) - 0.4 * f);
+    if (G.tubeHintFlash > 0) G.tubeHintFlash = Math.max(0, G.tubeHintFlash - 0.05 * f);
     if (G.screen !== 'PLAYING') return;
 
     const b = B();
     if (G.phase === 'PLAYER_HOLD_TUBE') {
-      G.shakeTicks++;
+      G.shakeTicks += f;
       const targetDX = Math.max(-28, Math.min(28, (G.pointerX - G.tube.baseX) * 0.35));
       const targetDY = Math.max(-20, Math.min(20, (G.pointerY - G.tube.baseY) * 0.35));
       const vibeX = Math.sin(G.shakeTicks * 1.45) * 9;
@@ -330,17 +352,18 @@ function startMatch() {
       G.tube.dy = targetDY + vibeY;
       G.tube.angle = Math.sin(G.shakeTicks * 1.5) * 0.28 + targetDX * 0.008;
 
-      G.rattleCooldown--;
+      G.rattleCooldown -= f;
       if (G.rattleCooldown <= 0) {
         playSingleRattleGrain(1.0 + Math.min(0.5, G.shakeTicks / 50));
         G.rattleCooldown = 5;
       }
     } else if (G.phase === 'AI_SHAKE_TUBE') {
-      G.shakeTicks--;
+      G.shakeTicks -= f;
       G.tube.dx = Math.sin(G.shakeTicks * 1.5) * 8;
       G.tube.dy = Math.cos(G.shakeTicks * 1.8) * 5 - 8;
       G.tube.angle = (G.shakeTicks % 2 === 0 ? 1 : -1) * 0.25;
-      if (G.shakeTicks % 5 === 0) playSingleRattleGrain(1.0);
+      G.rattleCooldown -= f;
+      if (G.rattleCooldown <= 0) { playSingleRattleGrain(1.0); G.rattleCooldown = 5; }
       if (G.shakeTicks <= 0) {
         G.tube.dx = 0; G.tube.dy = 0; G.tube.angle = 0;
         ejectPhysicsDice(1.0);
@@ -352,8 +375,9 @@ function startMatch() {
 
       G.physDice.forEach((d, idx) => {
         if (d.settled) return;
-        d.x += d.vx; d.y += d.vy; d.rot += d.vrot;
-        d.vx *= 0.89; d.vy *= 0.89; d.vrot *= 0.88;
+        d.x += d.vx * f; d.y += d.vy * f; d.rot += d.vrot * f;
+        const damp = Math.pow(0.89, f);
+        d.vx *= damp; d.vy *= damp; d.vrot *= Math.pow(0.88, f);
 
         const speed = Math.hypot(d.vx, d.vy);
         d.bounceCount++;
@@ -386,7 +410,7 @@ function startMatch() {
 
       if (allSettled) onDiceSettled();
     } else if (G.phase === 'STONE_FLY' && G.flyingStone) {
-      G.flyingStone.t++;
+      G.flyingStone.t += f;
       if (G.flyingStone.t >= G.flyingStone.duration) {
         const done = G.flyingStone.onDone;
         G.flyingStone = null;
@@ -394,7 +418,7 @@ function startMatch() {
       }
     }
 
-    if (G.stamp && G.stamp.alpha > 0) G.stamp.alpha -= 0.017;
+    if (G.stamp && G.stamp.alpha > 0) G.stamp.alpha -= 0.017 * f;
   }
 
 function isInsideTubeHitbox(bx, by) {
@@ -422,8 +446,10 @@ function isInsideTubeHitbox(bx, by) {
 
   function hitTestScene(bx, by) {
     const b = B();
-    if (isInsideRect(bx, by, NEW_GAME_BTN)) return { type: 'reset' };
-    if (isInsideRect(bx, by, CHANGE_ERA_BTN)) return { type: 'change_era' };
+    if (G.screen !== 'SELECT_ERA') {
+      if (isInsideRect(bx, by, NEW_GAME_BTN)) return { type: 'reset' };
+      if (isInsideRect(bx, by, CHANGE_ERA_BTN)) return { type: 'change_era' };
+    }
     if (G.phase === 'WAIT_ROLL' && G.turn === G.humanSide && isInsideTubeHitbox(bx, by)) {
       return { type: 'tube' };
     }
@@ -527,11 +553,13 @@ function isInsideTubeHitbox(bx, by) {
     G.pointerX = p.x;
     G.pointerY = p.y;
 
-    // Bottom-right 新局 / 時代替 are always top-priority for every era and every
-    // screen (SELECT_ERA / SIDE_SELECT / PLAYING / SETTLEMENT): no freeze.
+    // Bottom-right 新局 / 時代替 are top-priority on screens where they are rendered
+    // (SELECT_COLOR / PLAYING / SETTLEMENT); ignored on SELECT_ERA where they are hidden.
     const priorityHit = hitTestScene(p.x, p.y);
     if (priorityHit && (priorityHit.type === 'reset' || priorityHit.type === 'change_era')) {
       playStoneLift();
+      clearPendingTimers();
+      G.flyingStone = null;
       if (priorityHit.type === 'reset') {
         G.screen = 'SELECT_COLOR';
       } else {
@@ -584,6 +612,7 @@ function isInsideTubeHitbox(bx, by) {
         return;
       }
       if (isInsideRect(p.x, p.y, { x: px + 348, y: py + 334, w: 216, h: 52 })) {
+        clearPendingTimers();
         playStoneLift();
         G.screen = 'SELECT_ERA';
         return;
@@ -592,17 +621,6 @@ function isInsideTubeHitbox(bx, by) {
     }
 
     const hit = hitTestScene(p.x, p.y);
-    if (hit && hit.type === 'reset') {
-      playStoneLift();
-      G.screen = 'SELECT_COLOR';
-      return;
-    }
-    if (hit && hit.type === 'change_era') {
-      playStoneLift();
-      G.screen = 'SELECT_ERA';
-      return;
-    }
-
     if (G.phase === 'WAIT_ROLL' && G.turn === G.humanSide) {
       if (hit && hit.type === 'tube') {
         startPlayerHoldTube(p.x, p.y);
@@ -660,8 +678,8 @@ function isInsideTubeHitbox(bx, by) {
       : ((typeof performance !== 'undefined') ? performance.now() : Date.now());
     const dt = Math.min(0.1, Math.max(0, (t - lastFrameTime) / 1000));
     lastFrameTime = t;
-    updatePhysics();
-    render();
+    updatePhysics(dt);
+    render(dt);
     requestAnimationFrame(loop);
   }
 
