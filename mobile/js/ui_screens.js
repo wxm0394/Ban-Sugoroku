@@ -23,6 +23,10 @@ export function renderEraSelectScreen() {
 
     drawMakiEText('盤双六 ── 時代・遊び方撰び', W / 2, 58, 34, 'center', true);
     drawMakiEText('公家・寺家・武家・茶人・町人 ── 六つの時代背景と古流ルールより撰ばれよ', W / 2, 102, 16.5, 'center', false, 0.85);
+    const rec = G.record;
+    if (rec && (rec.wins + rec.losses) > 0) {
+      drawMakiEText(`通算戦績：${rec.wins}勝 ${rec.losses}敗 ｜ 連勝 ${rec.streak}（最高 ${rec.bestStreak}）`, W / 2, 128, 13.5, 'center', false, 0.82);
+    }
 
     ERA_MODES.forEach((m, idx) => {
       const r = getEraCardRect(idx);
@@ -222,11 +226,13 @@ export function renderSettlementOverlay() {
     const unitLabel = mode.isOimawashi ? '討取数' : (mode.canBearOff ? '上がり石数' : '内陣集結石数');
     const goalCnt = mode.isOimawashi ? 6 : mode.stoneCount;
 
+    const rec = G.record || { wins: 0, losses: 0, streak: 0, bestStreak: 0, byEra: {} };
+    const eraRec = (rec.byEra && rec.byEra[mode.id]) ? rec.byEra[mode.id] : { wins: 0, losses: 0 };
     const rows = [
       [`対局手数`, `全 ${KANJI[Math.min(24, G.stats.turns)] || G.stats.turns} 手`],
-      [`黒石・${unitLabel}`, `${KANJI[bIn] || bIn} ／ ${KANJI[goalCnt]}`],
-      [`白石・${unitLabel}`, `${KANJI[wIn] || wIn} ／ ${KANJI[goalCnt]}`],
-      [`叩き回数・重目回数`, `叩き ${KANJI[Math.min(24, G.stats.hits)] || G.stats.hits} 回 ・ 重目 ${KANJI[Math.min(24, G.stats.doubles)] || G.stats.doubles} 回`]
+      [`黒石／白石・${unitLabel}`, `${KANJI[bIn] || bIn}／${KANJI[goalCnt]} ・ ${KANJI[wIn] || wIn}／${KANJI[goalCnt]}`],
+      [`叩き・重目回数`, `叩き ${KANJI[Math.min(24, G.stats.hits)] || G.stats.hits} 回 ・ 重目 ${KANJI[Math.min(24, G.stats.doubles)] || G.stats.doubles} 回`],
+      [`通算・当時代戦績`, `${rec.wins}勝${rec.losses}敗（連勝${rec.streak}）｜当時代 ${eraRec.wins}勝${eraRec.losses}敗`]
     ];
 
     rows.forEach(([k, v], idx) => {

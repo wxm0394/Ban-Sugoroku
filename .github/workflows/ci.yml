@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify JS ES module imports
+        run: node tools/verify_js_imports.mjs
+
+      - name: Run JS rules and AI regression tests
+        run: node tools/test_js_rules.mjs
+
+      - name: Syntax-check JS modules and server
+        run: node --check mobile/js/*.js server.js
+
+      - name: Compile and run C11 core rules tests
+        run: gcc -std=c11 -Wall -Wextra -Werror core/sugoroku.c core/test_rules.c -o /tmp/test_rules && /tmp/test_rules

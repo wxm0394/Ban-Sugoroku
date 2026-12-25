@@ -1,10 +1,25 @@
-import { currentEra } from './state.js';
+import { G, currentEra, saveMuted } from './state.js';
 
 // ==================== 2. 物理モーダル音響合成（王手太鼓・勝鬨雅楽・惜敗梵鐘対応） ====================
   let ac = null;
   let noiseBuf = null;
 
+  export function isMuted() {
+    return Boolean(G.muted);
+  }
+
+  export function setMuted(muted) {
+    G.muted = Boolean(muted);
+    saveMuted(G.muted);
+    return G.muted;
+  }
+
+  export function toggleMute() {
+    return setMuted(!G.muted);
+  }
+
   function audio() {
+    if (G.muted) return null;
     if (!ac) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (Ctx) {
@@ -20,6 +35,7 @@ import { currentEra } from './state.js';
   }
 
   function triggerFilteredNoise(duration, filterType, freq, Q, gainVal, delay = 0) {
+    if (G.muted) return;
     const a = audio(); if (!a || !noiseBuf) return;
     const t = a.currentTime + delay;
     const src = a.createBufferSource();
@@ -37,6 +53,7 @@ import { currentEra } from './state.js';
   }
 
   function triggerModalResonator(freq, duration, gainVal, delay = 0, type = 'sine') {
+    if (G.muted) return;
     const a = audio(); if (!a) return;
     const t = a.currentTime + delay;
     const osc = a.createOscillator();

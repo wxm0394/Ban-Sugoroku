@@ -1,5 +1,5 @@
 import { KANJI } from './eras.js';
-import { canvas, ctx, W, H, scale, offsetX, offsetY, FONT_BRUSH, FONT_MINCHO, NEW_GAME_BTN, CHANGE_ERA_BTN, G, currentEra, B, getLaneGeom, getStoneSlotXY, getTargetSealXY, drawMakiEText } from './state.js';
+import { canvas, ctx, W, H, scale, offsetX, offsetY, FONT_BRUSH, FONT_MINCHO, MUTE_BTN, NEW_GAME_BTN, CHANGE_ERA_BTN, G, currentEra, B, getLaneGeom, getStoneSlotXY, getTargetSealXY, drawMakiEText } from './state.js';
 import { SugorokuCore } from './core.js';
 import { renderEraSelectScreen, renderSideSelectOverlay, renderSettlementOverlay } from './ui_screens.js';
 
@@ -14,6 +14,7 @@ export function render(dt = 1 / 60) {
 
     if (G.screen === 'SELECT_ERA') {
       renderEraSelectScreen();
+      drawMuteButton();
       ctx.restore();
       renderShockwaves(dt);
       return;
@@ -162,7 +163,22 @@ export function render(dt = 1 / 60) {
       renderSettlementOverlay();
     }
 
+    drawMuteButton();
     renderShockwaves(dt);
+    ctx.restore();
+  }
+
+  function drawMuteButton() {
+    const btn = MUTE_BTN;
+    const isHov = Boolean(G.hoverMuteBtn);
+    const isMuted = Boolean(G.muted);
+    ctx.save();
+    ctx.fillStyle = isHov ? '#331d0e' : '#1d1007';
+    ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
+    ctx.strokeStyle = isHov ? '#ffe285' : (isMuted ? '#7d5d26' : '#b58d3d');
+    ctx.lineWidth = isHov ? 2.2 : 1.8;
+    ctx.strokeRect(btn.x, btn.y, btn.w, btn.h);
+    drawMakiEText(isMuted ? '無音' : '音響', btn.x + btn.w / 2, btn.y + btn.h / 2 + 1, 16, 'center', true, isMuted ? 0.72 : 1.0);
     ctx.restore();
   }
 

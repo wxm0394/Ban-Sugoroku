@@ -29,6 +29,80 @@ export function showStamp(text, sub = '') {
 }
 
 // ==================== 4. 画面遷移・盤面幾何・王手演出・決済画面 ====================
+
+// ==================== 永続設定・戦績保存（localStorage 安全ラッパー） ====================
+const STORAGE_KEY_STATS = 'ban_sugoroku_stats_v1';
+const STORAGE_KEY_MUTED = 'ban_sugoroku_muted_v1';
+
+function safeStorageGet(key) {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key, value) {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
+  } catch {
+    // ストレージ不可・容量超過時は無音で継続
+  }
+}
+
+function emptyRecord() {
+  return { wins: 0, losses: 0, streak: 0, bestStreak: 0, byEra: {} };
+}
+
+function loadRecord() {
+  const raw = safeStorageGet(STORAGE_KEY_STATS);
+  if (!raw) return emptyRecord();
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return emptyRecord();
+    return {
+      wins: Number.isFinite(parsed.wins) ? Math.max(0, parsed.wins | 0) : 0,
+      losses: Number.isFinite(parsed.losses) ? Math.max(0, parsed.losses | 0) : 0,
+      streak: Number.isFinite(parsed.streak) ? Math.max(0, parsed.streak | 0) : 0,
+      bestStreak: Number.isFinite(parsed.bestStreak) ? Math.max(0, parsed.bestStreak | 0) : 0,
+      byEra: (parsed.byEra && typeof parsed.byEra === 'object' && !Array.isArray(parsed.byEra)) ? parsed.byEra : {}
+    };
+  } catch {
+    return emptyRecord();
+  }
+}
+
+export function loadMuted() {
+  return safeStorageGet(STORAGE_KEY_MUTED) === '1';
+}
+
+export function saveMuted(muted) {
+  safeStorageSet(STORAGE_KEY_MUTED, muted ? '1' : '0');
+}
+
+export function recordMatchOutcome(eraId, didWin) {
+  const rec = G.record;
+  if (!rec.byEra || typeof rec.byEra !== 'object') rec.byEra = {};
+  const prev = rec.byEra[eraId];
+  const era = (prev && typeof prev === 'object')
+    ? { wins: Number(prev.wins) || 0, losses: Number(prev.losses) || 0 }
+    : { wins: 0, losses: 0 };
+
+  if (didWin) {
+    rec.wins++;
+    rec.streak++;
+    if (rec.streak > rec.bestStreak) rec.bestStreak = rec.streak;
+    era.wins++;
+  } else {
+    rec.losses++;
+    rec.streak = 0;
+    era.losses++;
+  }
+  rec.byEra[eraId] = era;
+  safeStorageSet(STORAGE_KEY_STATS, JSON.stringify(rec));
+}
+
+export const MUTE_BTN = { x: 1126, y: 20, w: 108, h: 36 };
 export const NEW_GAME_BTN = { x: 1126, y: 618, w: 108, h: 42 };
 export const CHANGE_ERA_BTN = { x: 1126, y: 672, w: 108, h: 42 };
 
@@ -71,12 +145,15 @@ export const G = {
     stamp: null,
     statusText: '',
     shockwaves: [],
-    dust: []
+    dust: [],
+    muted: loadMuted(),
+    hoverMuteBtn: false,
+    record: loadRecord()
   };
 
 export function spawnShockwave(boardX, boardY, mag = 1) {
   const intensity = Math.max(0.3, Math.min(1, mag));
-  const base = Math.max(10, mag);
+  const base = Math.max(1, Math.min(10, mag));
   // 金色冲击波环
   G.shockwaves.push({ x: boardX, y: boardY, intensity, t: 0, life: 0.5 + intensity * 0.3 });
   // 放射状刀锉火花 + 墨色木屑 (16~24 颗)
