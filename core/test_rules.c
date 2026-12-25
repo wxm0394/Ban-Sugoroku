@@ -787,7 +787,7 @@ static void test_dice_use_counts(void) {
     b.points[18] = -15;
     b.dice[0] = 3;
     b.dice[1] = 3;
-    CHECK_EQ_SIZE(sugoroku_generate_turn_moves(&b, moves, SUGOROKU_MAX_MOVES), 2);
+    CHECK_EQ_SIZE(sugoroku_generate_turn_moves(&b, moves, SUGOROKU_MAX_MOVES), 1);
 
     board_clear(&b, SUGOROKU_MODE_AGARI);
     b.points[12] = 1;
@@ -795,7 +795,7 @@ static void test_dice_use_counts(void) {
     b.points[18] = -15;
     b.dice[0] = 3;
     b.dice[1] = 3;
-    CHECK_EQ_SIZE(sugoroku_generate_turn_moves(&b, moves, SUGOROKU_MAX_MOVES), 4);
+    CHECK_EQ_SIZE(sugoroku_generate_turn_moves(&b, moves, SUGOROKU_MAX_MOVES), 1);
 
     board_clear(&b, SUGOROKU_MODE_HON);
     b.points[12] = 1;
@@ -869,6 +869,33 @@ static void test_ai_can_move_from_initial_board(void) {
     }
 }
 
+
+static void test_dice_callout_six_pairs(void) {
+    CHECK(strcmp(sugoroku_dice_callout(1, 6), "一六 (1-6)") == 0);
+    CHECK(strcmp(sugoroku_dice_callout(6, 1), "一六 (1-6)") == 0);
+    CHECK(strcmp(sugoroku_dice_callout(2, 6), "二六 (2-6)") == 0);
+    CHECK(strcmp(sugoroku_dice_callout(3, 6), "三六 (3-6)") == 0);
+    CHECK(strcmp(sugoroku_dice_callout(4, 6), "四六 (4-6)") == 0);
+    CHECK(strcmp(sugoroku_dice_callout(5, 6), "五六 (5-6)") == 0);
+}
+
+static void test_trick_dice_suspicion_scoped_to_turn(void) {
+    SugorokuBoard b;
+    sugoroku_init(&b, SUGOROKU_MODE_HON, 42);
+    b.turn = 0;
+    sugoroku_roll_dice(&b, SUGOROKU_DICE_TRICK);
+    CHECK_EQ_INT(b.suspicion[0], 10);
+    CHECK_EQ_INT(b.suspicion[1], 0);
+    CHECK(b.dice[0] >= 1 && b.dice[0] <= 6);
+    CHECK(b.dice[1] >= 1 && b.dice[1] <= 6);
+    CHECK(b.dice[0] <= b.dice[1]);
+
+    b.turn = 1;
+    sugoroku_roll_dice(&b, SUGOROKU_DICE_TRICK);
+    CHECK_EQ_INT(b.suspicion[0], 10);
+    CHECK_EQ_INT(b.suspicion[1], 10);
+}
+
 int main(void) {
     printf("Running C11 rules regression tests...\n");
 
@@ -909,6 +936,8 @@ int main(void) {
     RUN_TEST(test_agari_win_conditions);
     RUN_TEST(test_hon_win_conditions);
     RUN_TEST(test_ai_can_move_from_initial_board);
+    RUN_TEST(test_dice_callout_six_pairs);
+    RUN_TEST(test_trick_dice_suspicion_scoped_to_turn);
 
     printf("\n%d C rule test(s) run, %d failure(s).\n", tests_run, failures);
     if (failures != 0) {

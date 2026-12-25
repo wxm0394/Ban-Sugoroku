@@ -150,20 +150,31 @@ export function getTargetSealXY(targetObj) {
     return { stoneX: stoneXY.x, stoneY: stoneXY.y, sealX: lane.cx, sealY };
   }
 
-export function drawMakiEText(text, x, y, size, align = 'center', useBrush = true, alpha = 1.0) {
+export function drawMakiEText(text, x, y, size, align = 'center', useBrush = true, alpha = 1.0, darkInk = false) {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.font = `${useBrush ? '400' : '700'} ${size}px ${useBrush ? FONT_BRUSH : FONT_MINCHO}`;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(5, 2, 0, 0.92)';
-    ctx.fillText(text, x + 1.5, y + 2);
-    const g = ctx.createLinearGradient(x, y - size * 0.5, x, y + size * 0.5);
-    g.addColorStop(0, '#fff2c6');
-    g.addColorStop(0.48, '#e3ba62');
-    g.addColorStop(1, '#9e7225');
-    ctx.fillStyle = g;
-    ctx.fillText(text, x, y);
+    if (darkInk) {
+      ctx.fillStyle = 'rgba(255, 248, 232, 0.65)';
+      ctx.fillText(text, x + 1, y + 1.2);
+      const g = ctx.createLinearGradient(x, y - size * 0.5, x, y + size * 0.5);
+      g.addColorStop(0, '#3a1b10');
+      g.addColorStop(0.5, '#241008');
+      g.addColorStop(1, '#120603');
+      ctx.fillStyle = g;
+      ctx.fillText(text, x, y);
+    } else {
+      ctx.fillStyle = 'rgba(5, 2, 0, 0.92)';
+      ctx.fillText(text, x + 1.5, y + 2);
+      const g = ctx.createLinearGradient(x, y - size * 0.5, x, y + size * 0.5);
+      g.addColorStop(0, '#fff2c6');
+      g.addColorStop(0.48, '#e3ba62');
+      g.addColorStop(1, '#9e7225');
+      ctx.fillStyle = g;
+      ctx.fillText(text, x, y);
+    }
     ctx.restore();
   }
 

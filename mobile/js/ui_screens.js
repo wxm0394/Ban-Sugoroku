@@ -105,13 +105,14 @@ export function renderSideSelectOverlay() {
     ctx.lineWidth = 1;
     ctx.strokeRect(mx + 6, my + 6, mw - 12, mh - 12);
 
-    drawMakiEText(`${mode.numKanji}・${mode.title}`, W / 2, my + 48, 28, 'center', true);
-    drawMakiEText(`${mode.culture} ｜ ${mode.stoneLabel} ｜ ${mode.boardLabel}`, W / 2, my + 86, 15, 'center', false, 0.9);
-    drawMakiEText('執る石と手番を撰ばれよ', W / 2, my + 132, 20, 'center', true);
+    const useDarkInk = (style === 'chonin');
+    drawMakiEText(`${mode.numKanji}・${mode.title}`, W / 2, my + 48, 28, 'center', true, 1.0, useDarkInk);
+    drawMakiEText(`${mode.culture} ｜ ${mode.stoneLabel} ｜ ${mode.boardLabel}`, W / 2, my + 86, 15, 'center', false, 0.9, useDarkInk);
+    drawMakiEText('執る石と手番を撰ばれよ', W / 2, my + 132, 20, 'center', true, 1.0, useDarkInk);
 
     const boxes = [
       { side: 0, x: mx + 64, y: my + 164, w: 250, h: 148, title: '黒石を執る・先手', sub: '先陣を切り黒石にて出陣' },
-      { side: 1, x: mx + 366, y: my + 164, w: 250, h: 148, title: '白石を執る・後手', sub: '後手にて白石を受け戞で参る' }
+      { side: 1, x: mx + 366, y: my + 164, w: 250, h: 148, title: '白石を執る・後手', sub: '後手にて白石を受け挑んで参る' }
     ];
 
     boxes.forEach(bx => {
@@ -204,8 +205,9 @@ export function renderSettlementOverlay() {
     ctx.strokeRect(sealX, sealY, sealS, sealS);
     drawMakiEText(isWin ? '大勝' : '惜敗', sealX + sealS / 2, sealY + sealS / 2 + 2, 24, 'center', true);
 
-    drawMakiEText(isWin ? '勝鬨 ── 貴殿の勝利' : '無念 ── 相手の勝利', W / 2 + 20, py + 62, 34, 'center', true);
-    drawMakiEText(`${mode.title} ｜ ${G.winReason}`, W / 2 + 20, py + 104, 16.5, 'center', false, 0.92);
+    const settleDarkInk = (style === 'chonin');
+    drawMakiEText(isWin ? '勝鬨 ── 貴殿の勝利' : '無念 ── 相手の勝利', W / 2 + 20, py + 62, 34, 'center', true, 1.0, settleDarkInk);
+    drawMakiEText(`${mode.title} ｜ ${G.winReason}`, W / 2 + 20, py + 104, 16.5, 'center', false, 0.92, settleDarkInk);
 
     const sx = px + 56, sy = py + 140, sw = pw - 112, sh = 166;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';

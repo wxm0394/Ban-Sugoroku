@@ -53,10 +53,10 @@ const char *sugoroku_dice_callout(uint8_t d1, uint8_t d2) {
     };
     if (d1 == d2) return callouts[d1 - 1];
     if (d1 > d2) { uint8_t t = d1; d1 = d2; d2 = t; }
-    if (d1 == 1 && d2 == 6) return callouts[7];
-    if (d1 == 2 && d2 == 6) return callouts[8];
-    if (d1 == 3 && d2 == 6) return callouts[9];
-    if (d1 == 4 && d2 == 6) return callouts[10];
+    if (d1 == 1 && d2 == 6) return callouts[10];
+    if (d1 == 2 && d2 == 6) return callouts[9];
+    if (d1 == 3 && d2 == 6) return callouts[8];
+    if (d1 == 4 && d2 == 6) return callouts[7];
     if (d1 == 5 && d2 == 6) return callouts[6];
     static char generic[32];
     snprintf(generic, sizeof(generic), "%d-%d", d1, d2);
@@ -125,12 +125,23 @@ void sugoroku_roll_dice(SugorokuBoard *b, SugorokuDiceType dice_type) {
         case SUGOROKU_DICE_MAKIE:
             b->rerolls_left[b->turn] = 1;
             break;
-        case SUGOROKU_DICE_TRICK:
-            b->dice[0] = (uint8_t)((b->dice[0] % 6) + 1);
-            b->dice[1] = (uint8_t)((b->dice[1] % 6) + 1);
-            b->suspicion[0] = (uint8_t)((b->suspicion[0] + 10 > 100) ? 100 : b->suspicion[0] + 10);
-            b->suspicion[1] = (uint8_t)((b->suspicion[1] + 10 > 100) ? 100 : b->suspicion[1] + 10);
+        case SUGOROKU_DICE_TRICK: {
+            /* Slight high/double bias: re-roll a low die once and keep higher,
+             * and only charge suspicion to the player who used trick dice. */
+            if (b->dice[0] <= 3) {
+                uint8_t alt = (uint8_t)((rand_next(b) % 6) + 1);
+                if (alt > b->dice[0]) b->dice[0] = alt;
+            }
+            if (b->dice[0] != b->dice[1] && (rand_next(b) % 4) == 0) {
+                b->dice[0] = b->dice[1];
+            }
+            if (b->dice[0] > b->dice[1]) {
+                uint8_t t = b->dice[0]; b->dice[0] = b->dice[1]; b->dice[1] = t;
+            }
+            uint8_t cur = b->suspicion[b->turn];
+            b->suspicion[b->turn] = (uint8_t)((cur + 10 > 100) ? 100 : cur + 10);
             break;
+        }
         default:
             break;
     }
@@ -147,17 +158,12 @@ size_t sugoroku_generate_turn_moves(const SugorokuBoard *b, SugorokuTurnMove *ou
     int opp_sign = -own_sign;
     size_t move_count = 0;
 
-    /* Determine number of uses per die */
-    int die_uses[2] = {1, 1};
-    if (b->mode == SUGOROKU_MODE_AGARI && b->dice[0] == b->dice[1]) {
-        die_uses[0] = 2;
-        die_uses[1] = 2;
-    }
-
-    for (int d_idx = 0; d_idx < 2; ++d_idx) {
+    /* Deduplicate identical dice so single-step generation does not emit
+     * duplicate candidate moves for doubles (including in AGARI mode). */
+    int num_dice = (b->dice[0] == b->dice[1]) ? 1 : 2;
+    for (int d_idx = 0; d_idx < num_dice; ++d_idx) {
         uint8_t die = b->dice[d_idx];
-        int uses = die_uses[d_idx];
-        for (int u = 0; u < uses; ++u) {
+        for (int u = 0; u < 1; ++u) {
             if (move_count >= max_moves) break;
 
             /* Bar entry has priority */
